@@ -1,0 +1,63 @@
+import React, { useEffect, useState } from 'react';
+import { SafeAreaView, StyleSheet, Text, Button } from 'react-native';
+
+const App = () => {
+  const [message, setMessage] = useState('No message received');
+  const [socket, setSocket] = useState(null);
+
+  useEffect(() => {
+    const ws = new WebSocket('wss://ws.ifelse.io');
+
+    ws.onopen = () => {
+      console.log('Connected to WebSocket server');
+      ws.send('Hello from React Native!');
+    };
+
+    ws.onmessage = (e) => {
+      // A message was received
+      console.log('Message from server: ', e.data);
+      setMessage(e.data);
+    };
+
+    ws.onerror = (e) => {
+      // An error occurred
+      console.error('WebSocket error: ', e.message);
+    };
+
+    ws.onclose = (e) => {
+      // Connection closed
+      console.log('WebSocket closed: ', e.code, e.reason);
+    };
+
+    setSocket(ws);
+
+    // Cleanup function to close the WebSocket connection when the component is unmounted
+    return () => {
+      ws.close();
+    };
+  }, []);
+
+  const sendMessage = () => {
+    if (socket) {
+      socket.send('Hello again!');
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text>WebSocket Test</Text>
+      <Text>{message}</Text>
+      <Button title="Send Message" onPress={sendMessage} />
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
+
+export default App;
