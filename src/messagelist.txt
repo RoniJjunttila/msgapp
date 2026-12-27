@@ -1,0 +1,255 @@
+
+
+
+
+
+
+import React, {useEffect, useState} from 'react';
+import {
+  DeviceEventEmitter,
+  NativeModules,
+  View,
+  Text,
+  Image,
+  TouchableWithoutFeedback,
+  StyleSheet,
+  Dimensions,
+  ScrollView,
+  FlatList
+} from 'react-native';
+import {FontAwesomeIcon} from '@fortawesome/react-native-fontawesome';
+import {faCamera, faCircle} from '@fortawesome/free-solid-svg-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import FastImage from 'react-native-fast-image';
+import Video from 'react-native-video';
+
+
+//onko kuplat kuitenkin parempi tapa näyttää viestit? Tehtynä. Eri styles vaan
+
+const MessageListItem = ({message, markAsViewed, viewedMessages, currentImageData, toggleImageVisibility, username}) => { //poista toggleimageVisi
+  const [isImageVisible, setImageVisibility] = useState(false);//pitäs poistaa? 
+
+  const timestamp = new Date(message.timestamp);
+
+  const hour = timestamp.getHours().toString().padStart(2, '0');
+  const minute = timestamp.getMinutes().toString().padStart(2, '0');
+  const day = timestamp.getDate();
+  const month = timestamp.getMonth() + 1;
+  const year = timestamp.getFullYear();
+  const time = `${hour}:${minute}`;
+  const formattedDate = `${day}.${month}.${year}`;
+
+  const [currentUsername, setCurrentUsername] = useState("");
+
+  useEffect(() => {
+    const fetchUsername = async () => {
+      const username = await AsyncStorage.getItem('userName');
+      setCurrentUsername(username);
+    }
+
+    fetchUsername();
+  }, []);
+
+  return (
+    <View style={[styles.messageContainer, currentUsername === message.user ? 
+    {borderColor:"rgba(258,128,132,1)", backgroundColor: 'rgba(80,80,80,.2)', borderRadius: 16, borderWidth: 1, borderBottomWidth: 3, borderTopWidth: 0.7, paddingLeft: 15, marginLeft: "25%", width: Dimensions.get('window').width * .7} 
+    : 
+    {borderColor:"rgba(233,253,128,1)", backgroundColor: 'rgba(80,80,80,.2)', baborderRadius: 16, borderWidth: 1, borderBottomWidth: 3, borderTopWidth: 0.7, paddingRight: 15, marginRight: "25%", width: Dimensions.get('window').width * .7}]}>
+      {!message.bMediaExists ? (
+        <View style={styles.messageText}>
+          <Text style={styles.messageInfo}>
+            {message.user} -{' '}
+            <Text style={styles.messageTimestamp}>
+            {day === new Date().getDate() &&
+            month === new Date().getMonth() + 1 &&
+            year === new Date().getFullYear()
+              ? `today at ${time}`
+              : day === new Date().getDate() - 1 &&
+                month === new Date().getMonth() + 1 &&
+                year === new Date().getFullYear()
+              ? `yesterday at ${time}`
+              : formattedDate}
+            </Text>
+          </Text>
+          <Text style={styles.messageText}>{message.text}</Text>
+        </View>
+      ) : (
+        <View>
+          <TouchableWithoutFeedback style={styles.messageImage} onPress={() => [currentImageData(message.media), setImageVisibility(!isImageVisible) ,toggleImageVisibility(isImageVisible)]}>
+            <View style={styles.messageImageContainer}>
+              <View style={{flexDirection: "row"}}>
+                <Text style={styles.userName}>{message.user} - </Text>
+                <Text style={styles.timeInfo}>
+                  {day === new Date().getDate() &&
+                  month === new Date().getMonth() + 1 &&
+                  year === new Date().getFullYear()
+                    ? `today at ${time}`
+                    : day === new Date().getDate() - 1 &&
+                      month === new Date().getMonth() + 1 &&
+                      year === new Date().getFullYear()
+                    ? `yesterday at ${time}`
+                    : formattedDate}
+                </Text>
+              </View>
+              <View>
+                {message.media.includes('.mp4') ? 
+                  <Video 
+                    source={{uri: message.media}}
+                    style={styles.video}
+                    repeat={true}
+                  />
+                :
+                <Image 
+                  source={{uri: message.media}}
+                  style={styles.image}
+                  resizeMode='contain'
+                /> 
+                }
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+
+        </View>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+
+  messageContainer: {
+    marginBottom: 10,
+    borderBottomWidth: 0.5,
+    
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 16,
+  },
+  container: {
+
+  },
+  imageMessage: {
+    // Style for image message container
+  },
+  messageInfo: {
+    color: "white",
+    fontSize: 12
+  },
+  messageTimestamp: {
+    fontSize: 10,
+    color: "grey"
+  },
+  messageText: {
+    width: Dimensions.get('window').width * 0.6,
+    color: "white",
+  },
+  messageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  userName: {
+    marginBottom: 5,
+    color: "white",
+    fontSize: 12
+  },
+  messageImageContainer :{
+    flexDirection: "column",
+  },  
+  messageImage: {
+    flexDirection: 'column',
+    paddingVertical: 6,
+  },
+  newImageIcon: {
+    marginRight: 10
+  },
+  timeInfo: {
+    color: "gray",
+    fontSize: 12
+  },
+  messagePreview: {
+    // Style for message preview text
+  },
+  statusIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  emptyContainer: {
+    top: "95%",
+    color: "yellow"
+  },
+  video: { 
+     height: 300, 
+    overflow: 'hidden',
+    borderColor: "transparent",
+     borderWidth: 1,
+     width: "69%",
+     borderRadius: 16,
+  },
+  image: {
+   
+    height: 350,
+    width: "70%",
+    borderRadius: 16,
+    resizeMode: 'contain',
+
+    borderWidth: 1
+  },
+
+});
+
+const MessageList = ({messages, style, onHideNavigation, currentImage, isImageVisible, username, room}) => {
+  const [viewedMessages, setViewedMessages] = useState([]);
+
+  useEffect(() => {
+    onHideNavigation();
+  }, []);
+
+
+  const toggleImageVisibility = (boolean) => {
+    isImageVisible(boolean);
+  };
+
+  const handleImageChange = (newImage) => {
+    currentImage(newImage);
+  };
+  //  console.log(messages)
+
+
+  const selectedRoom = messages ? messages.find(entry => entry[room]) : [];
+  const filteredRoomMessages = selectedRoom ? selectedRoom[room] : [];
+  //console.log("messages: ", filteredRoomMessages)
+
+  const sortedMessages = filteredRoomMessages.sort((a, b) => {
+    const timeStampA = new Date(a.timestamp);
+    const timeStampB = new Date(b.timestamp);
+    return timeStampB - timeStampA;
+  });
+
+  return (
+    messages && messages.length > 0 ? (
+      <FlatList
+        data={sortedMessages}
+        renderItem={({ item, index }) => (
+          <MessageListItem
+            message={item}
+            currentImageData={handleImageChange}
+            toggleImageVisibility={toggleImageVisibility}
+            username={username}
+          />
+        )}
+        keyExtractor={(item, index) => index.toString()} 
+        style={styles.container}
+        inverted
+      />
+    ) : (
+    <View style={styles.emptyContainer}>
+      <View style={styles.move}>
+        <Text style={styles.roll}>{/* # */}</Text>
+      </View>
+      <Text style={styles.emptyText}>Bit quiet, eh?</Text>
+    </View>
+    )
+  );
+};
+
+export default MessageList;
